@@ -418,7 +418,9 @@ function RangeFilterMenu<T extends BaseRowData>({
   onClose,
 }: RangeFilterMenuProps<T>) {
   const [filterType, setFilterType] = useState<'text' | 'number'>(
-    currentFilter?.type || (column.filter === 'number' ? 'number' : 'text')
+    (currentFilter?.type === 'text' || currentFilter?.type === 'number') 
+      ? currentFilter.type 
+      : (column.filter === 'number' ? 'number' : 'text')
   );
   const [condition, setCondition] = useState<ColumnFilter['condition']>(
     currentFilter?.condition || (filterType === 'number' ? 'equals' : 'contains')
@@ -1134,6 +1136,7 @@ export function DataGrid<T extends BaseRowData>({
       window.addEventListener('click', handleClick);
       return () => window.removeEventListener('click', handleClick);
     }
+    return undefined;
   }, [showContextMenu]);
 
   // ============================================================================

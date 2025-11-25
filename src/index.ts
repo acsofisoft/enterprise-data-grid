@@ -20,4 +20,4 @@ export type {
 } from './DataGridEnterprise';
 
 // CSS (users need to import this separately)
-// import '@akramchawki/enterprise-data-grid/dist/style.css';
+// import '@acsofisoft/enterprise-data-grid/dist/style.css';

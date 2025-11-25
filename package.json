@@ -1,5 +1,5 @@
 {
-  "name": "@akramchawki/enterprise-data-grid",
+  "name": "@acsofisoft/enterprise-data-grid",
   "version": "1.0.0",
   "description": "A powerful, AG-Grid style React data grid component with enterprise features: advanced filtering, sorting, grouping, column management, and Excel-like editing",
   "main": "dist/index.js",
@@ -34,12 +34,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/akramchawki/enterprise-data-grid.git"
+    "url": "https://github.com/acsofisoft/enterprise-data-grid.git"
   },
   "bugs": {
-    "url": "https://github.com/akramchawki/enterprise-data-grid/issues"
+    "url": "https://github.com/acsofisoft/enterprise-data-grid/issues"
   },
-  "homepage": "https://github.com/akramchawki/enterprise-data-grid#readme",
+  "homepage": "https://github.com/acsofisoft/enterprise-data-grid#readme",
   "peerDependencies": {
     "react": "^17.0.0 || ^18.0.0",
     "react-dom": "^17.0.0 || ^18.0.0"
@@ -51,8 +51,12 @@
     "@rollup/plugin-commonjs": "^25.0.0",
     "@rollup/plugin-node-resolve": "^15.0.0",
     "@rollup/plugin-typescript": "^11.0.0",
+    "@types/node": "^20.0.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
+    "autoprefixer": "^10.4.0",
+    "cssnano": "^6.0.0",
+    "postcss": "^8.4.0",
     "rollup": "^4.0.0",
     "rollup-plugin-peer-deps-external": "^2.2.4",
     "rollup-plugin-postcss": "^4.0.2",
