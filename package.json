@@ -1,0 +1,62 @@
+{
+  "name": "@akramchawki/enterprise-data-grid",
+  "version": "1.0.0",
+  "description": "A powerful, AG-Grid style React data grid component with enterprise features: advanced filtering, sorting, grouping, column management, and Excel-like editing",
+  "main": "dist/index.js",
+  "module": "dist/index.esm.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rollup -c",
+    "prepublishOnly": "npm run build",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "react",
+    "data-grid",
+    "spreadsheet",
+    "table",
+    "ag-grid",
+    "enterprise",
+    "filtering",
+    "sorting",
+    "grouping",
+    "excel",
+    "datagrid",
+    "editable",
+    "typescript"
+  ],
+  "author": "Your Name <your.email@example.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/akramchawki/enterprise-data-grid.git"
+  },
+  "bugs": {
+    "url": "https://github.com/akramchawki/enterprise-data-grid/issues"
+  },
+  "homepage": "https://github.com/akramchawki/enterprise-data-grid#readme",
+  "peerDependencies": {
+    "react": "^17.0.0 || ^18.0.0",
+    "react-dom": "^17.0.0 || ^18.0.0"
+  },
+  "dependencies": {
+    "@glideapps/glide-data-grid": "^6.0.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.0",
+    "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-typescript": "^11.0.0",
+    "@types/react": "^18.0.0",
+    "@types/react-dom": "^18.0.0",
+    "rollup": "^4.0.0",
+    "rollup-plugin-peer-deps-external": "^2.2.4",
+    "rollup-plugin-postcss": "^4.0.2",
+    "tslib": "^2.6.0",
+    "typescript": "^5.0.0"
+  }
+}
