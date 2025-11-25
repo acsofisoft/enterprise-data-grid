@@ -50,4 +50,4 @@ export interface DataGridProps<T extends BaseRowData> {
     defaultGroupBy?: Extract<keyof T, string>[];
     onDataChange?: (data: T[]) => void;
 }
-export declare function DataGrid<T extends BaseRowData>({ data: initialData, columns: initialColumns, onSave, validate, createEmptyRow, title, subtitle, enableHistory, enableKeyboardShortcuts, maxHistorySize, enableExport, enableRowGrouping, defaultGroupBy, onDataChange, }: DataGridProps<T>): import("react").JSX.Element;
+export declare function DataGrid<T extends BaseRowData>({ data: initialData, columns: initialColumns, onSave, validate, createEmptyRow, title, subtitle, enableHistory, enableKeyboardShortcuts, maxHistorySize, enableExport, enableRowGrouping, defaultGroupBy, onDataChange, }: DataGridProps<T>): import("react/jsx-runtime").JSX.Element;

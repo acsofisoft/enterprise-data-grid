@@ -1,5 +1,5 @@
 {
-  "name": "@acsofisoft/enterprise-data-grid",
+  "name": "@akramchawki/enterprise-data-grid",
   "version": "1.0.0",
   "description": "A powerful, AG-Grid style React data grid component with enterprise features: advanced filtering, sorting, grouping, column management, and Excel-like editing",
   "main": "dist/index.js",
@@ -30,7 +30,7 @@
     "editable",
     "typescript"
   ],
-  "author": "Your Name <your.email@example.com>",
+  "author": "Akram Chawki ",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -45,7 +45,10 @@
     "react-dom": "^17.0.0 || ^18.0.0"
   },
   "dependencies": {
-    "@glideapps/glide-data-grid": "^6.0.0"
+    "@glideapps/glide-data-grid": "^6.0.0",
+    "lodash": "^4.17.21",
+    "marked": "^9.0.0",
+    "react-responsive-carousel": "^3.2.23"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.0",

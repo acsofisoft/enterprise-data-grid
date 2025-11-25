@@ -30,20 +30,20 @@ A powerful, AG-Grid style React data grid component with enterprise features inc
 
 ```bash
 # npm
-npm install @acsofisoft/enterprise-data-grid
+npm install @akramchawki/enterprise-data-grid
 
 # yarn
-yarn add @acsofisoft/enterprise-data-grid
+yarn add @akramchawki/enterprise-data-grid
 
 # pnpm
-pnpm add @acsofisoft/enterprise-data-grid
+pnpm add @akramchawki/enterprise-data-grid
 ```
 
 ## 🚀 Quick Start
 
 ```tsx
-import { DataGrid, type DataGridColumn, type BaseRowData } from '@acsofisoft/enterprise-data-grid';
-import '@acsofisoft/enterprise-data-grid/dist/style.css';
+import { DataGrid, type DataGridColumn, type BaseRowData } from '@akramchawki/enterprise-data-grid';
+import '@akramchawki/enterprise-data-grid/dist/style.css';
 
 interface UserData extends BaseRowData {
   id: number;
