@@ -14,7 +14,8 @@ import DataEditor, {
 } from '@glideapps/glide-data-grid';
 
 // Import Glide Data Grid styles (essential for proper rendering)
-import '@glideapps/glide-data-grid/dist/index.css';
+// NOTE: Users must import '@glideapps/glide-data-grid/dist/index.css' separately
+// We don't bundle it here to avoid CSS @import resolution issues
 
 // Import component styles
 import './DataGridEnterprise.css';

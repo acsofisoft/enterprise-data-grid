@@ -1,3 +1,5 @@
+import '@glideapps/glide-data-grid/dist/index.css';
+import './DataGridEnterprise.css';
 /**
  * Base interface for row data - all data must have an id field
  */

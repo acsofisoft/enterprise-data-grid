@@ -37,25 +37,18 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
-/**
- * Export data to CSV
- */
 function exportToCSV(data, columns, filename = 'data.csv') {
     const visibleColumns = columns.filter(col => !col.hide);
-    // Create header row
     const headers = visibleColumns.map(col => col.headerName).join(',');
-    // Create data rows
     const rows = data.map(row => visibleColumns.map(col => {
         const value = row[col.field];
         const formatted = col.valueFormatter ? col.valueFormatter(value) : value;
-        // Escape values containing commas or quotes
         const stringValue = String(formatted !== null && formatted !== void 0 ? formatted : '');
         return stringValue.includes(',') || stringValue.includes('"')
             ? `"${stringValue.replace(/"/g, '""')}"`
             : stringValue;
     }).join(',')).join('\n');
     const csv = `${headers}\n${rows}`;
-    // Create download link
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
@@ -66,9 +59,6 @@ function exportToCSV(data, columns, filename = 'data.csv') {
     link.click();
     document.body.removeChild(link);
 }
-/**
- * Get unique values from a column
- */
 function getUniqueValues(data, field) {
     const values = new Set();
     data.forEach(row => {
@@ -138,10 +128,7 @@ function SetFilterMenu({ column, bounds, data, currentFilter, onFilterChange, on
             onFilterChange(null);
         }
         else {
-            onFilterChange({
-                type: 'set',
-                values: selectedValues,
-            });
+            onFilterChange({ type: 'set', values: selectedValues });
         }
     };
     const menuStyle = {
@@ -238,15 +225,12 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
     const [validationErrors, setValidationErrors] = useState([]);
     const gridRef = useRef(null);
     const lastRightClickPos = useRef(null);
-    useRef(null);
     const nextIdRef = useRef(Math.max(...initialData.map(r => r.id), 0) + 1);
     // ============================================================================
     // DATA PROCESSING
     // ============================================================================
-    // Apply filters
     const filteredData = useMemo(() => {
         let result = [...data];
-        // Apply column filters
         columnFilters.forEach((filter, field) => {
             if (filter.type === 'set' && filter.values) {
                 result = result.filter(row => filter.values.has(String(row[field])));
@@ -280,7 +264,6 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
                 });
             }
         });
-        // Apply sorting
         if (sortConfig) {
             result.sort((a, b) => {
                 const aVal = a[sortConfig.field];
@@ -293,15 +276,19 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         }
         return result;
     }, [data, columnFilters, sortConfig]);
-    // Prepare columns for Glide
+    // FIX: Prepare columns for Glide with proper width and hasMenu
     const visibleColumns = useMemo(() => columns.filter(col => !col.hide), [columns]);
     const glideColumns = useMemo(() => {
-        return visibleColumns.map((col) => ({
-            id: String(col.field),
-            title: col.headerName,
-            width: col.width,
-            grow: col.flex,
-        }));
+        return visibleColumns.map((col) => {
+            var _a;
+            return ({
+                id: String(col.field),
+                title: col.headerName,
+                width: (_a = col.width) !== null && _a !== void 0 ? _a : 150, // FIX: Default width if not specified
+                grow: col.flex,
+                hasMenu: true, // FIX: Enable header menu icon
+            });
+        });
     }, [visibleColumns]);
     // ============================================================================
     // CELL CONTENT
@@ -333,24 +320,6 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         };
     }, [filteredData, visibleColumns]);
     // ============================================================================
-    // EDITING
-    // ============================================================================
-    const onCellEdited = useCallback(([col, row], newValue) => {
-        if (newValue.kind !== GridCellKind.Text)
-            return;
-        const column = visibleColumns[col];
-        const rowData = filteredData[row];
-        // Find the original row in unfiltered data
-        const originalIndex = data.findIndex(r => r.id === rowData.id);
-        if (originalIndex === -1)
-            return;
-        const updatedData = [...data];
-        updatedData[originalIndex] = Object.assign(Object.assign({}, updatedData[originalIndex]), { [column.field]: newValue.data });
-        setData(updatedData);
-        addToHistory(updatedData);
-        onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
-    }, [data, filteredData, visibleColumns, onDataChange]);
-    // ============================================================================
     // HISTORY MANAGEMENT
     // ============================================================================
     const addToHistory = useCallback((newData) => {
@@ -366,6 +335,80 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         });
         setHistoryIndex(prev => Math.min(prev + 1, maxHistorySize - 1));
     }, [enableHistory, historyIndex, maxHistorySize]);
+    // ============================================================================
+    // EDITING - Single cell edit
+    // ============================================================================
+    const onCellEdited = useCallback(([col, row], newValue) => {
+        if (newValue.kind !== GridCellKind.Text)
+            return;
+        const column = visibleColumns[col];
+        const rowData = filteredData[row];
+        const originalIndex = data.findIndex(r => r.id === rowData.id);
+        if (originalIndex === -1)
+            return;
+        const updatedData = [...data];
+        updatedData[originalIndex] = Object.assign(Object.assign({}, updatedData[originalIndex]), { [column.field]: newValue.data });
+        setData(updatedData);
+        addToHistory(updatedData);
+        onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
+    }, [data, filteredData, visibleColumns, onDataChange, addToHistory]);
+    // ============================================================================
+    // FIX: FILL HANDLE - Multi-cell edit for drag-fill operations
+    // ============================================================================
+    const onCellsEdited = useCallback((newValues) => {
+        if (newValues.length === 0)
+            return true;
+        const updatedData = [...data];
+        let hasChanges = false;
+        for (const { location: [col, row], value: newValue } of newValues) {
+            if (newValue.kind !== GridCellKind.Text)
+                continue;
+            const column = visibleColumns[col];
+            if (!(column === null || column === void 0 ? void 0 : column.editable))
+                continue;
+            const rowData = filteredData[row];
+            if (!rowData)
+                continue;
+            const originalIndex = data.findIndex(r => r.id === rowData.id);
+            if (originalIndex === -1)
+                continue;
+            updatedData[originalIndex] = Object.assign(Object.assign({}, updatedData[originalIndex]), { [column.field]: newValue.data });
+            hasChanges = true;
+        }
+        if (hasChanges) {
+            setData(updatedData);
+            addToHistory(updatedData);
+            onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
+        }
+        return true;
+    }, [data, filteredData, visibleColumns, onDataChange, addToHistory]);
+    // ============================================================================
+    // FIX: FILL HANDLE PATTERN - Define how values are filled
+    // ============================================================================
+    const onFillPattern = useCallback((_fillDestination, fillSource, _patternSource, _direction) => {
+        const [sourceCol, sourceRow] = fillSource;
+        const sourceRowData = filteredData[sourceRow];
+        if (!sourceRowData)
+            return undefined;
+        const column = visibleColumns[sourceCol];
+        if (!column)
+            return undefined;
+        const sourceValue = sourceRowData[column.field];
+        const displayValue = column.valueFormatter
+            ? column.valueFormatter(sourceValue)
+            : sourceValue !== null && sourceValue !== undefined
+                ? String(sourceValue)
+                : '';
+        return {
+            kind: GridCellKind.Text,
+            data: displayValue,
+            displayData: displayValue,
+            allowOverlay: true,
+        };
+    }, [filteredData, visibleColumns]);
+    // ============================================================================
+    // UNDO/REDO
+    // ============================================================================
     const handleUndo = useCallback(() => {
         if (historyIndex > 0) {
             const newIndex = historyIndex - 1;
@@ -393,7 +436,7 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         setData(updatedData);
         addToHistory(updatedData);
         onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
-    }, [data, createEmptyRow, onDataChange]);
+    }, [data, createEmptyRow, onDataChange, addToHistory]);
     const handleDeleteRows = useCallback(() => {
         const selectedRows = Array.from(selection.rows);
         const updatedData = data.filter((_, index) => !selectedRows.includes(index));
@@ -402,7 +445,7 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         setSelection({ rows: CompactSelection.empty(), columns: CompactSelection.empty() });
         setShowContextMenu(null);
         onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
-    }, [data, selection, onDataChange]);
+    }, [data, selection, onDataChange, addToHistory]);
     const handleDuplicateRow = useCallback((rowIndex) => {
         const rowToDuplicate = filteredData[rowIndex];
         const originalIndex = data.findIndex(r => r.id === rowToDuplicate.id);
@@ -415,7 +458,7 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         addToHistory(updatedData);
         setShowContextMenu(null);
         onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
-    }, [data, filteredData, onDataChange]);
+    }, [data, filteredData, onDataChange, addToHistory]);
     const handleInsertRowAbove = useCallback((rowIndex) => {
         if (!createEmptyRow)
             return;
@@ -430,7 +473,7 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         addToHistory(updatedData);
         setShowContextMenu(null);
         onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
-    }, [data, filteredData, createEmptyRow, onDataChange]);
+    }, [data, filteredData, createEmptyRow, onDataChange, addToHistory]);
     const handleInsertRowBelow = useCallback((rowIndex) => {
         if (!createEmptyRow)
             return;
@@ -445,7 +488,7 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         addToHistory(updatedData);
         setShowContextMenu(null);
         onDataChange === null || onDataChange === void 0 ? void 0 : onDataChange(updatedData);
-    }, [data, filteredData, createEmptyRow, onDataChange]);
+    }, [data, filteredData, createEmptyRow, onDataChange, addToHistory]);
     // ============================================================================
     // COLUMN OPERATIONS
     // ============================================================================
@@ -460,7 +503,6 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         });
     }, []);
     const handleAutosize = useCallback((all) => {
-        // This would require measuring actual content - simplified for now
         setColumns(prev => {
             return prev.map((col, idx) => (Object.assign(Object.assign({}, col), { width: all || idx === (columnMenu === null || columnMenu === void 0 ? void 0 : columnMenu.col) ? undefined : col.width, flex: all || idx === (columnMenu === null || columnMenu === void 0 ? void 0 : columnMenu.col) ? 1 : col.flex })));
         });
@@ -475,15 +517,22 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
     }, []);
     const handleToggleColumn = useCallback((field) => {
         setColumns(prev => {
-            return prev.map(col => col.field === field ? Object.assign(Object.assign({}, col), { hide: !col.hide }) : col);
+            return prev.map(col => {
+                if (col.field === field) {
+                    return Object.assign(Object.assign({}, col), { hide: !col.hide });
+                }
+                return col;
+            });
         });
     }, []);
     const handleResetColumns = useCallback(() => {
         setColumns(initialColumns);
-        setColumnFilters(new Map());
         setSortConfig(null);
-        setGroupBy([]);
+        setColumnFilters(new Map());
     }, [initialColumns]);
+    // ============================================================================
+    // FILTER OPERATIONS
+    // ============================================================================
     const handleFilterChange = useCallback((field, filter) => {
         setColumnFilters(prev => {
             const updated = new Map(prev);
@@ -500,24 +549,17 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         setColumnFilters(new Map());
     }, []);
     // ============================================================================
-    // EXPORT
-    // ============================================================================
-    const handleExport = useCallback(() => {
-        exportToCSV(filteredData, columns, `${title.replace(/[^a-z0-9]/gi, '_')}.csv`);
-    }, [filteredData, columns, title]);
-    // ============================================================================
-    // SAVE
+    // SAVE OPERATIONS
     // ============================================================================
     const handleSave = useCallback(() => __awaiter(this, void 0, void 0, function* () {
         if (!onSave)
             return;
-        // Validate all data
         if (validate) {
             const errors = [];
             data.forEach((row, index) => {
                 const error = validate(row);
                 if (error) {
-                    errors.push(`Row ${index + 1} - ${error.field}: ${error.message}`);
+                    errors.push(`Row ${index + 1}: ${error.message}`);
                 }
             });
             if (errors.length > 0) {
@@ -527,22 +569,26 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         }
         setValidationErrors([]);
         setIsSaving(true);
-        setSaveMessage({ text: '💾 Saving...', isError: false });
+        setSaveMessage({ text: 'Saving...', isError: false });
         try {
             yield onSave(data);
-            setSaveMessage({ text: '✅ Saved successfully!', isError: false });
+            setSaveMessage({ text: '✓ Saved successfully!', isError: false });
             setTimeout(() => setSaveMessage(null), 3000);
         }
         catch (error) {
-            setSaveMessage({
-                text: `❌ Save failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-                isError: true
-            });
+            setSaveMessage({ text: `✗ Save failed: ${error}`, isError: true });
         }
         finally {
             setIsSaving(false);
         }
     }), [data, onSave, validate]);
+    // ============================================================================
+    // EXPORT
+    // ============================================================================
+    const handleExport = useCallback(() => {
+        const filename = `${title.toLowerCase().replace(/\s+/g, '_')}_export.csv`;
+        exportToCSV(filteredData, columns, filename);
+    }, [filteredData, columns, title]);
     // ============================================================================
     // KEYBOARD SHORTCUTS
     // ============================================================================
@@ -550,47 +596,39 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
         if (!enableKeyboardShortcuts)
             return;
         const handleKeyDown = (e) => {
-            const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-            const modKey = isMac ? e.metaKey : e.ctrlKey;
-            // Ctrl/Cmd + Z: Undo
-            if (modKey && e.key === 'z' && !e.shiftKey) {
+            var _a, _b;
+            const isMod = e.ctrlKey || e.metaKey;
+            if (isMod && e.key === 'z' && !e.shiftKey) {
                 e.preventDefault();
                 handleUndo();
+                return;
             }
-            // Ctrl/Cmd + Y: Redo
-            if (modKey && e.key === 'y') {
+            if ((isMod && e.key === 'y') || (isMod && e.shiftKey && e.key === 'z')) {
                 e.preventDefault();
                 handleRedo();
+                return;
             }
-            // Ctrl/Cmd + S or F12: Save
-            if ((modKey && e.key === 's') || e.key === 'F12') {
+            if ((isMod && e.key === 's') || e.key === 'F12') {
                 e.preventDefault();
                 handleSave();
+                return;
             }
-            // F3: Add Row
             if (e.key === 'F3') {
                 e.preventDefault();
                 handleAddRow();
+                return;
             }
-            // F6 or Delete: Delete selected rows
-            if (e.key === 'F6' || (e.key === 'Delete' && selection.rows.length > 0)) {
+            if (e.key === 'F6' || (e.key === 'Delete' && !((_b = (_a = e.target) === null || _a === void 0 ? void 0 : _a.tagName) === null || _b === void 0 ? void 0 : _b.match(/INPUT|TEXTAREA/i)))) {
                 e.preventDefault();
                 handleDeleteRows();
-            }
-            // Ctrl/Cmd + A: Select all
-            if (modKey && e.key === 'a') {
-                e.preventDefault();
-                setSelection({
-                    rows: CompactSelection.fromSingleSelection([0, filteredData.length]),
-                    columns: CompactSelection.empty(),
-                });
+                return;
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [enableKeyboardShortcuts, handleUndo, handleRedo, handleSave, handleAddRow, handleDeleteRows, selection, filteredData]);
+    }, [enableKeyboardShortcuts, handleUndo, handleRedo, handleSave, handleAddRow, handleDeleteRows]);
     // ============================================================================
-    // COLUMN HEADER MENU HANDLERS
+    // HEADER MENU CLICK
     // ============================================================================
     const onHeaderMenuClick = useCallback((col, bounds) => {
         setColumnMenu({ col, bounds, type: 'main' });
@@ -642,7 +680,7 @@ function DataGrid({ data: initialData, columns: initialColumns, onSave, validate
     // ============================================================================
     // RENDER
     // ============================================================================
-    return (jsxs("div", { className: "App", children: [jsxs("div", { className: "header", children: [jsxs("div", { className: "title-section", children: [jsx("h1", { children: title }), subtitle && jsx("p", { children: subtitle })] }), jsxs("div", { className: "action-buttons", children: [jsx("button", { className: "btn btn-secondary", onClick: handleUndo, disabled: historyIndex === 0, title: "Undo (Ctrl+Z)", children: "\u21B6 Undo" }), jsx("button", { className: "btn btn-secondary", onClick: handleRedo, disabled: historyIndex >= history.length - 1, title: "Redo (Ctrl+Y)", children: "\u21B7 Redo" }), jsx("button", { className: "btn btn-secondary", onClick: handleAddRow, disabled: !createEmptyRow, title: "Add Row (F3)", children: "\u2795 Add Row" }), columnFilters.size > 0 && (jsxs("button", { className: "btn btn-secondary filter-active", onClick: handleClearAllFilters, title: "Clear all filters", children: ["\uD83D\uDD0D Clear Filters (", columnFilters.size, ")"] })), enableExport && (jsx("button", { className: "btn btn-secondary", onClick: handleExport, title: "Export to CSV", children: "\uD83D\uDCE5 Export" })), onSave && (jsx("button", { className: "btn btn-primary", onClick: handleSave, disabled: isSaving, title: "Save (Ctrl+S)", children: "\uD83D\uDCBE Save" }))] })] }), saveMessage && (jsx("div", { className: `save-progress ${saveMessage.isError ? 'error' : ''}`, children: saveMessage.text })), validationErrors.length > 0 && (jsxs("div", { className: "validation-errors", children: [jsx("h4", { children: "\u26A0\uFE0F Validation Errors:" }), jsx("ul", { children: validationErrors.map((error, index) => (jsx("li", { children: error }, index))) })] })), enableKeyboardShortcuts && (jsxs("div", { className: "shortcuts-info", children: [jsx("h3", { children: "\u2328\uFE0F Keyboard Shortcuts" }), jsxs("div", { className: "shortcuts-grid", children: [jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "Z" }), " ", jsx("span", { children: "Undo" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "Y" }), " ", jsx("span", { children: "Redo" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "S" }), " or ", jsx("kbd", { children: "F12" }), " ", jsx("span", { children: "Save" })] }), jsxs("div", { children: [jsx("kbd", { children: "F3" }), " ", jsx("span", { children: "Add Row" })] }), jsxs("div", { children: [jsx("kbd", { children: "F6" }), " or ", jsx("kbd", { children: "Delete" }), " ", jsx("span", { children: "Delete Selected" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "A" }), " ", jsx("span", { children: "Select All" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl" }), " + ", jsx("kbd", { children: "C" }), " / ", jsx("kbd", { children: "V" }), " ", jsx("span", { children: "Copy/Paste" })] })] })] })), groupBy.length > 0 && (jsxs("div", { className: "grouping-info", children: [jsx("strong", { children: "Grouped by:" }), " ", groupBy.join(', '), jsx("button", { className: "btn btn-sm", onClick: () => setGroupBy([]), children: "Clear Grouping" })] })), jsx("div", { className: "grid-container", children: jsx(DataEditor, { ref: gridRef, getCellContent: getCellContent, columns: glideColumns, rows: filteredData.length, onCellEdited: onCellEdited, onHeaderMenuClick: onHeaderMenuClick, gridSelection: selection, onGridSelectionChange: setSelection, onCellContextMenu: onCellContextMenu, theme: {
+    return (jsxs("div", { className: "App", children: [jsxs("div", { className: "header", children: [jsxs("div", { className: "title-section", children: [jsx("h1", { children: title }), subtitle && jsx("p", { children: subtitle })] }), jsxs("div", { className: "action-buttons", children: [jsx("button", { className: "btn btn-secondary", onClick: handleUndo, disabled: historyIndex === 0, title: "Undo (Ctrl+Z)", children: "\u21B6 Undo" }), jsx("button", { className: "btn btn-secondary", onClick: handleRedo, disabled: historyIndex >= history.length - 1, title: "Redo (Ctrl+Y)", children: "\u21B7 Redo" }), jsx("button", { className: "btn btn-secondary", onClick: handleAddRow, disabled: !createEmptyRow, title: "Add Row (F3)", children: "\u2795 Add Row" }), columnFilters.size > 0 && (jsxs("button", { className: "btn btn-secondary filter-active", onClick: handleClearAllFilters, title: "Clear all filters", children: ["\uD83D\uDD0D Clear Filters (", columnFilters.size, ")"] })), enableExport && (jsx("button", { className: "btn btn-secondary", onClick: handleExport, title: "Export to CSV", children: "\uD83D\uDCE5 Export" })), onSave && (jsx("button", { className: "btn btn-primary", onClick: handleSave, disabled: isSaving, title: "Save (Ctrl+S)", children: "\uD83D\uDCBE Save" }))] })] }), saveMessage && (jsx("div", { className: `save-progress ${saveMessage.isError ? 'error' : ''}`, children: saveMessage.text })), validationErrors.length > 0 && (jsxs("div", { className: "validation-errors", children: [jsx("h4", { children: "\u26A0\uFE0F Validation Errors:" }), jsx("ul", { children: validationErrors.map((error, index) => (jsx("li", { children: error }, index))) })] })), enableKeyboardShortcuts && (jsxs("div", { className: "shortcuts-info", children: [jsx("h3", { children: "\u2328\uFE0F Keyboard Shortcuts" }), jsxs("div", { className: "shortcuts-grid", children: [jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "Z" }), " ", jsx("span", { children: "Undo" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "Y" }), " ", jsx("span", { children: "Redo" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "S" }), " or ", jsx("kbd", { children: "F12" }), " ", jsx("span", { children: "Save" })] }), jsxs("div", { children: [jsx("kbd", { children: "F3" }), " ", jsx("span", { children: "Add Row" })] }), jsxs("div", { children: [jsx("kbd", { children: "F6" }), " or ", jsx("kbd", { children: "Delete" }), " ", jsx("span", { children: "Delete Selected" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl/Cmd" }), " + ", jsx("kbd", { children: "A" }), " ", jsx("span", { children: "Select All" })] }), jsxs("div", { children: [jsx("kbd", { children: "Ctrl" }), " + ", jsx("kbd", { children: "C" }), " / ", jsx("kbd", { children: "V" }), " ", jsx("span", { children: "Copy/Paste" })] })] })] })), groupBy.length > 0 && (jsxs("div", { className: "grouping-info", children: [jsx("strong", { children: "Grouped by:" }), " ", groupBy.join(', '), jsx("button", { className: "btn btn-sm", onClick: () => setGroupBy([]), children: "Clear Grouping" })] })), jsx("div", { className: "grid-container", children: jsx(DataEditor, { ref: gridRef, getCellContent: getCellContent, columns: glideColumns, rows: filteredData.length, onCellEdited: onCellEdited, onCellsEdited: onCellsEdited, onFillPattern: onFillPattern, onHeaderMenuClick: onHeaderMenuClick, gridSelection: selection, onGridSelectionChange: setSelection, onCellContextMenu: onCellContextMenu, theme: {
                         accentColor: '#667eea',
                         accentLight: 'rgba(102, 126, 234, 0.2)',
                         textDark: '#e0e0e0',
