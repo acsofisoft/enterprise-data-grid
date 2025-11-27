@@ -1,6 +1,6 @@
 {
   "name": "@akramchawki/enterprise-data-grid",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A powerful, AG-Grid style React data grid component with enterprise features: advanced filtering, sorting, grouping, column management, and Excel-like editing",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
