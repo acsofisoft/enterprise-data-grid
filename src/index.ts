@@ -19,5 +19,5 @@ export type {
   ValidationError,
 } from './DataGridEnterprise';
 
-// CSS (users need to import this separately)
+// CSS is imported in the component, but users may also import it directly:
 // import '@akramchawki/enterprise-data-grid/dist/style.css';

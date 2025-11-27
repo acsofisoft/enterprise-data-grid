@@ -10,7 +10,14 @@ import DataEditor, {
   type DataEditorRef,
   type CellClickedEventArgs,
   type Rectangle,
+  type FillHandleDirection,
 } from '@glideapps/glide-data-grid';
+
+// Import Glide Data Grid styles (essential for proper rendering)
+import '@glideapps/glide-data-grid/dist/index.css';
+
+// Import component styles
+import './DataGridEnterprise.css';
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -88,7 +95,7 @@ interface ColumnFilter {
   condition?: 'contains' | 'equals' | 'startsWith' | 'endsWith' | 'greaterThan' | 'lessThan' | 'between';
   value?: string | number;
   value2?: string | number;
-  values?: Set<string>; // For set filter
+  values?: Set<string>;
 }
 
 /**
@@ -112,21 +119,13 @@ interface SortConfig<T> {
 // UTILITY FUNCTIONS
 // ============================================================================
 
-/**
- * Export data to CSV
- */
 function exportToCSV<T extends BaseRowData>(data: T[], columns: DataGridColumn<T>[], filename: string = 'data.csv') {
   const visibleColumns = columns.filter(col => !col.hide);
-  
-  // Create header row
   const headers = visibleColumns.map(col => col.headerName).join(',');
-  
-  // Create data rows
   const rows = data.map(row => 
     visibleColumns.map(col => {
       const value = row[col.field];
       const formatted = col.valueFormatter ? col.valueFormatter(value) : value;
-      // Escape values containing commas or quotes
       const stringValue = String(formatted ?? '');
       return stringValue.includes(',') || stringValue.includes('"') 
         ? `"${stringValue.replace(/"/g, '""')}"` 
@@ -135,8 +134,6 @@ function exportToCSV<T extends BaseRowData>(data: T[], columns: DataGridColumn<T
   ).join('\n');
   
   const csv = `${headers}\n${rows}`;
-  
-  // Create download link
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
@@ -148,9 +145,6 @@ function exportToCSV<T extends BaseRowData>(data: T[], columns: DataGridColumn<T
   document.body.removeChild(link);
 }
 
-/**
- * Get unique values from a column
- */
 function getUniqueValues<T extends BaseRowData>(data: T[], field: Extract<keyof T, string>): string[] {
   const values = new Set<string>();
   data.forEach(row => {
@@ -202,7 +196,6 @@ function ColumnHeaderMenu<T extends BaseRowData>({
         onClose();
       }
     };
-
     setTimeout(() => document.addEventListener('mousedown', handleClickOutside), 0);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [onClose]);
@@ -226,7 +219,6 @@ function ColumnHeaderMenu<T extends BaseRowData>({
         ↓ Sort Descending
       </div>
       <div className="menu-separator" />
-      
       <div className="menu-item" onClick={() => { onPin(column.pinned === 'left' ? null : 'left'); onClose(); }}>
         📌 {column.pinned === 'left' ? 'Unpin' : 'Pin Left'}
       </div>
@@ -234,7 +226,6 @@ function ColumnHeaderMenu<T extends BaseRowData>({
         📌 {column.pinned === 'right' ? 'Unpin' : 'Pin Right'}
       </div>
       <div className="menu-separator" />
-      
       <div className="menu-item" onClick={() => { onAutosize(false); onClose(); }}>
         ↔️ Autosize This Column
       </div>
@@ -242,7 +233,6 @@ function ColumnHeaderMenu<T extends BaseRowData>({
         ↔️ Autosize All Columns
       </div>
       <div className="menu-separator" />
-      
       {column.enableRowGroup && (
         <>
           <div className="menu-item" onClick={() => { onGroupBy(); onClose(); }}>
@@ -251,7 +241,6 @@ function ColumnHeaderMenu<T extends BaseRowData>({
           <div className="menu-separator" />
         </>
       )}
-      
       <div className="menu-item" onClick={() => { onShowFilterMenu(); }}>
         🔍 Filter...
       </div>
@@ -259,7 +248,6 @@ function ColumnHeaderMenu<T extends BaseRowData>({
         👁️ Choose Columns...
       </div>
       <div className="menu-separator" />
-      
       <div className="menu-item" onClick={() => { onResetColumns(); onClose(); }}>
         🔄 Reset Columns
       </div>
@@ -268,7 +256,7 @@ function ColumnHeaderMenu<T extends BaseRowData>({
 }
 
 // ============================================================================
-// SET FILTER MENU COMPONENT (Multi-select with checkboxes)
+// SET FILTER MENU COMPONENT
 // ============================================================================
 
 interface SetFilterMenuProps<T extends BaseRowData> {
@@ -331,10 +319,7 @@ function SetFilterMenu<T extends BaseRowData>({
     if (selectedValues.size === 0 || selectedValues.size === uniqueValues.length) {
       onFilterChange(null);
     } else {
-      onFilterChange({
-        type: 'set',
-        values: selectedValues,
-      });
+      onFilterChange({ type: 'set', values: selectedValues });
     }
   };
 
@@ -350,7 +335,6 @@ function SetFilterMenu<T extends BaseRowData>({
       <div className="filter-menu-header">
         <strong>Text Filter</strong>
       </div>
-
       <div className="filter-menu-body">
         <div className="filter-row">
           <input
@@ -362,7 +346,6 @@ function SetFilterMenu<T extends BaseRowData>({
             autoFocus
           />
         </div>
-
         <div className="filter-values-list">
           <label className="filter-checkbox-item">
             <input
@@ -372,7 +355,6 @@ function SetFilterMenu<T extends BaseRowData>({
             />
             <span className="checkbox-label">(Select All)</span>
           </label>
-
           {filteredValues.map((value) => (
             <label key={value} className="filter-checkbox-item">
               <input
@@ -385,7 +367,6 @@ function SetFilterMenu<T extends BaseRowData>({
           ))}
         </div>
       </div>
-
       <div className="filter-menu-footer">
         <button className="btn btn-secondary btn-sm" onClick={() => onFilterChange(null)}>
           Clear
@@ -399,7 +380,7 @@ function SetFilterMenu<T extends BaseRowData>({
 }
 
 // ============================================================================
-// RANGE FILTER MENU COMPONENT (Text/Number filters)
+// RANGE FILTER MENU COMPONENT
 // ============================================================================
 
 interface RangeFilterMenuProps<T extends BaseRowData> {
@@ -449,14 +430,12 @@ function RangeFilterMenu<T extends BaseRowData>({
       onFilterChange(null);
       return;
     }
-
     const filter: ColumnFilter = {
       type: filterType,
       condition,
       value: filterType === 'number' ? parseFloat(value) : value,
       value2: condition === 'between' && value2 ? (filterType === 'number' ? parseFloat(value2) : value2) : undefined,
     };
-
     onFilterChange(filter);
   };
 
@@ -472,7 +451,6 @@ function RangeFilterMenu<T extends BaseRowData>({
       <div className="filter-menu-header">
         <strong>Filter: {column.headerName}</strong>
       </div>
-
       <div className="filter-menu-body">
         <div className="filter-row">
           <label>Type:</label>
@@ -488,7 +466,6 @@ function RangeFilterMenu<T extends BaseRowData>({
             <option value="number">Number</option>
           </select>
         </div>
-
         <div className="filter-row">
           <label>Condition:</label>
           <select value={condition} onChange={(e) => setCondition(e.target.value as ColumnFilter['condition'])}>
@@ -509,7 +486,6 @@ function RangeFilterMenu<T extends BaseRowData>({
             )}
           </select>
         </div>
-
         <div className="filter-row">
           <label>Value:</label>
           <input
@@ -520,7 +496,6 @@ function RangeFilterMenu<T extends BaseRowData>({
             autoFocus
           />
         </div>
-
         {condition === 'between' && (
           <div className="filter-row">
             <label>Value 2:</label>
@@ -533,7 +508,6 @@ function RangeFilterMenu<T extends BaseRowData>({
           </div>
         )}
       </div>
-
       <div className="filter-menu-footer">
         <button className="btn btn-secondary btn-sm" onClick={() => onFilterChange(null)}>
           Clear
@@ -587,7 +561,6 @@ function ColumnsMenu<T extends BaseRowData>({
       <div className="filter-menu-header">
         <strong>Choose Columns</strong>
       </div>
-
       <div className="filter-menu-body">
         <div className="filter-values-list">
           {columns.map((column) => (
@@ -602,7 +575,6 @@ function ColumnsMenu<T extends BaseRowData>({
           ))}
         </div>
       </div>
-
       <div className="filter-menu-footer">
         <button className="btn btn-primary btn-sm" onClick={onClose}>
           Done
@@ -655,18 +627,15 @@ export function DataGrid<T extends BaseRowData>({
 
   const gridRef = useRef<DataEditorRef>(null);
   const lastRightClickPos = useRef<{ x: number; y: number } | null>(null);
-  const batchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const nextIdRef = useRef(Math.max(...initialData.map(r => r.id), 0) + 1);
 
   // ============================================================================
   // DATA PROCESSING
   // ============================================================================
 
-  // Apply filters
   const filteredData = useMemo(() => {
     let result = [...data];
 
-    // Apply column filters
     columnFilters.forEach((filter, field) => {
       if (filter.type === 'set' && filter.values) {
         result = result.filter(row => filter.values!.has(String(row[field])));
@@ -700,14 +669,11 @@ export function DataGrid<T extends BaseRowData>({
       }
     });
 
-    // Apply sorting
     if (sortConfig) {
       result.sort((a, b) => {
         const aVal = a[sortConfig.field];
         const bVal = b[sortConfig.field];
-        
         if (aVal === bVal) return 0;
-        
         const comparison = aVal < bVal ? -1 : 1;
         return sortConfig.direction === 'asc' ? comparison : -comparison;
       });
@@ -716,15 +682,16 @@ export function DataGrid<T extends BaseRowData>({
     return result;
   }, [data, columnFilters, sortConfig]);
 
-  // Prepare columns for Glide
+  // FIX: Prepare columns for Glide with proper width and hasMenu
   const visibleColumns = useMemo(() => columns.filter(col => !col.hide), [columns]);
   
   const glideColumns: GridColumn[] = useMemo(() => {
     return visibleColumns.map((col): GridColumn => ({
       id: String(col.field),
       title: col.headerName,
-      width: col.width,
+      width: col.width ?? 150, // FIX: Default width if not specified
       grow: col.flex,
+      hasMenu: true, // FIX: Enable header menu icon
     }));
   }, [visibleColumns]);
 
@@ -764,34 +731,6 @@ export function DataGrid<T extends BaseRowData>({
   );
 
   // ============================================================================
-  // EDITING
-  // ============================================================================
-
-  const onCellEdited = useCallback(
-    ([col, row]: Item, newValue: EditableGridCell) => {
-      if (newValue.kind !== GridCellKind.Text) return;
-
-      const column = visibleColumns[col];
-      const rowData = filteredData[row];
-      
-      // Find the original row in unfiltered data
-      const originalIndex = data.findIndex(r => r.id === rowData.id);
-      if (originalIndex === -1) return;
-
-      const updatedData = [...data];
-      updatedData[originalIndex] = {
-        ...updatedData[originalIndex],
-        [column.field]: newValue.data,
-      };
-
-      setData(updatedData);
-      addToHistory(updatedData);
-      onDataChange?.(updatedData);
-    },
-    [data, filteredData, visibleColumns, onDataChange]
-  );
-
-  // ============================================================================
   // HISTORY MANAGEMENT
   // ============================================================================
 
@@ -811,6 +750,113 @@ export function DataGrid<T extends BaseRowData>({
     
     setHistoryIndex(prev => Math.min(prev + 1, maxHistorySize - 1));
   }, [enableHistory, historyIndex, maxHistorySize]);
+
+  // ============================================================================
+  // EDITING - Single cell edit
+  // ============================================================================
+
+  const onCellEdited = useCallback(
+    ([col, row]: Item, newValue: EditableGridCell) => {
+      if (newValue.kind !== GridCellKind.Text) return;
+
+      const column = visibleColumns[col];
+      const rowData = filteredData[row];
+      
+      const originalIndex = data.findIndex(r => r.id === rowData.id);
+      if (originalIndex === -1) return;
+
+      const updatedData = [...data];
+      updatedData[originalIndex] = {
+        ...updatedData[originalIndex],
+        [column.field]: newValue.data,
+      };
+
+      setData(updatedData);
+      addToHistory(updatedData);
+      onDataChange?.(updatedData);
+    },
+    [data, filteredData, visibleColumns, onDataChange, addToHistory]
+  );
+
+  // ============================================================================
+  // FIX: FILL HANDLE - Multi-cell edit for drag-fill operations
+  // ============================================================================
+
+  const onCellsEdited = useCallback(
+    (newValues: readonly { location: Item; value: EditableGridCell }[]) => {
+      if (newValues.length === 0) return true;
+
+      const updatedData = [...data];
+      let hasChanges = false;
+
+      for (const { location: [col, row], value: newValue } of newValues) {
+        if (newValue.kind !== GridCellKind.Text) continue;
+
+        const column = visibleColumns[col];
+        if (!column?.editable) continue;
+
+        const rowData = filteredData[row];
+        if (!rowData) continue;
+
+        const originalIndex = data.findIndex(r => r.id === rowData.id);
+        if (originalIndex === -1) continue;
+
+        updatedData[originalIndex] = {
+          ...updatedData[originalIndex],
+          [column.field]: newValue.data,
+        };
+        hasChanges = true;
+      }
+
+      if (hasChanges) {
+        setData(updatedData);
+        addToHistory(updatedData);
+        onDataChange?.(updatedData);
+      }
+
+      return true;
+    },
+    [data, filteredData, visibleColumns, onDataChange, addToHistory]
+  );
+
+  // ============================================================================
+  // FIX: FILL HANDLE PATTERN - Define how values are filled
+  // ============================================================================
+
+  const onFillPattern = useCallback(
+    (
+      _fillDestination: Item,
+      fillSource: Item,
+      _patternSource: readonly Item[],
+      _direction: FillHandleDirection
+    ): EditableGridCell | undefined => {
+      const [sourceCol, sourceRow] = fillSource;
+      const sourceRowData = filteredData[sourceRow];
+      if (!sourceRowData) return undefined;
+
+      const column = visibleColumns[sourceCol];
+      if (!column) return undefined;
+
+      const sourceValue = sourceRowData[column.field];
+      const displayValue = column.valueFormatter 
+        ? column.valueFormatter(sourceValue)
+        : sourceValue !== null && sourceValue !== undefined 
+          ? String(sourceValue) 
+          : '';
+
+      return {
+        kind: GridCellKind.Text,
+        data: displayValue,
+        displayData: displayValue,
+        allowOverlay: true,
+      };
+    },
+    [filteredData, visibleColumns]
+  );
+
+  // ============================================================================
+  // UNDO/REDO
+  // ============================================================================
 
   const handleUndo = useCallback(() => {
     if (historyIndex > 0) {
@@ -846,7 +892,7 @@ export function DataGrid<T extends BaseRowData>({
     setData(updatedData);
     addToHistory(updatedData);
     onDataChange?.(updatedData);
-  }, [data, createEmptyRow, onDataChange]);
+  }, [data, createEmptyRow, onDataChange, addToHistory]);
 
   const handleDeleteRows = useCallback(() => {
     const selectedRows = Array.from(selection.rows);
@@ -857,7 +903,7 @@ export function DataGrid<T extends BaseRowData>({
     setSelection({ rows: CompactSelection.empty(), columns: CompactSelection.empty() });
     setShowContextMenu(null);
     onDataChange?.(updatedData);
-  }, [data, selection, onDataChange]);
+  }, [data, selection, onDataChange, addToHistory]);
 
   const handleDuplicateRow = useCallback((rowIndex: number) => {
     const rowToDuplicate = filteredData[rowIndex];
@@ -877,7 +923,7 @@ export function DataGrid<T extends BaseRowData>({
     addToHistory(updatedData);
     setShowContextMenu(null);
     onDataChange?.(updatedData);
-  }, [data, filteredData, onDataChange]);
+  }, [data, filteredData, onDataChange, addToHistory]);
 
   const handleInsertRowAbove = useCallback((rowIndex: number) => {
     if (!createEmptyRow) return;
@@ -899,7 +945,7 @@ export function DataGrid<T extends BaseRowData>({
     addToHistory(updatedData);
     setShowContextMenu(null);
     onDataChange?.(updatedData);
-  }, [data, filteredData, createEmptyRow, onDataChange]);
+  }, [data, filteredData, createEmptyRow, onDataChange, addToHistory]);
 
   const handleInsertRowBelow = useCallback((rowIndex: number) => {
     if (!createEmptyRow) return;
@@ -921,7 +967,7 @@ export function DataGrid<T extends BaseRowData>({
     addToHistory(updatedData);
     setShowContextMenu(null);
     onDataChange?.(updatedData);
-  }, [data, filteredData, createEmptyRow, onDataChange]);
+  }, [data, filteredData, createEmptyRow, onDataChange, addToHistory]);
 
   // ============================================================================
   // COLUMN OPERATIONS
@@ -940,7 +986,6 @@ export function DataGrid<T extends BaseRowData>({
   }, []);
 
   const handleAutosize = useCallback((all: boolean) => {
-    // This would require measuring actual content - simplified for now
     setColumns(prev => {
       return prev.map((col, idx) => ({
         ...col,
@@ -961,18 +1006,24 @@ export function DataGrid<T extends BaseRowData>({
 
   const handleToggleColumn = useCallback((field: Extract<keyof T, string>) => {
     setColumns(prev => {
-      return prev.map(col => 
-        col.field === field ? { ...col, hide: !col.hide } : col
-      );
+      return prev.map(col => {
+        if (col.field === field) {
+          return { ...col, hide: !col.hide };
+        }
+        return col;
+      });
     });
   }, []);
 
   const handleResetColumns = useCallback(() => {
     setColumns(initialColumns);
-    setColumnFilters(new Map());
     setSortConfig(null);
-    setGroupBy([]);
+    setColumnFilters(new Map());
   }, [initialColumns]);
+
+  // ============================================================================
+  // FILTER OPERATIONS
+  // ============================================================================
 
   const handleFilterChange = useCallback((field: Extract<keyof T, string>, filter: ColumnFilter | null) => {
     setColumnFilters(prev => {
@@ -991,27 +1042,18 @@ export function DataGrid<T extends BaseRowData>({
   }, []);
 
   // ============================================================================
-  // EXPORT
-  // ============================================================================
-
-  const handleExport = useCallback(() => {
-    exportToCSV(filteredData, columns, `${title.replace(/[^a-z0-9]/gi, '_')}.csv`);
-  }, [filteredData, columns, title]);
-
-  // ============================================================================
-  // SAVE
+  // SAVE OPERATIONS
   // ============================================================================
 
   const handleSave = useCallback(async () => {
     if (!onSave) return;
 
-    // Validate all data
     if (validate) {
       const errors: string[] = [];
       data.forEach((row, index) => {
         const error = validate(row);
         if (error) {
-          errors.push(`Row ${index + 1} - ${error.field}: ${error.message}`);
+          errors.push(`Row ${index + 1}: ${error.message}`);
         }
       });
 
@@ -1023,21 +1065,27 @@ export function DataGrid<T extends BaseRowData>({
 
     setValidationErrors([]);
     setIsSaving(true);
-    setSaveMessage({ text: '💾 Saving...', isError: false });
+    setSaveMessage({ text: 'Saving...', isError: false });
 
     try {
       await onSave(data);
-      setSaveMessage({ text: '✅ Saved successfully!', isError: false });
+      setSaveMessage({ text: '✓ Saved successfully!', isError: false });
       setTimeout(() => setSaveMessage(null), 3000);
     } catch (error) {
-      setSaveMessage({ 
-        text: `❌ Save failed: ${error instanceof Error ? error.message : 'Unknown error'}`, 
-        isError: true 
-      });
+      setSaveMessage({ text: `✗ Save failed: ${error}`, isError: true });
     } finally {
       setIsSaving(false);
     }
   }, [data, onSave, validate]);
+
+  // ============================================================================
+  // EXPORT
+  // ============================================================================
+
+  const handleExport = useCallback(() => {
+    const filename = `${title.toLowerCase().replace(/\s+/g, '_')}_export.csv`;
+    exportToCSV(filteredData, columns, filename);
+  }, [filteredData, columns, title]);
 
   // ============================================================================
   // KEYBOARD SHORTCUTS
@@ -1047,55 +1095,45 @@ export function DataGrid<T extends BaseRowData>({
     if (!enableKeyboardShortcuts) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-      const modKey = isMac ? e.metaKey : e.ctrlKey;
+      const isMod = e.ctrlKey || e.metaKey;
 
-      // Ctrl/Cmd + Z: Undo
-      if (modKey && e.key === 'z' && !e.shiftKey) {
+      if (isMod && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         handleUndo();
+        return;
       }
 
-      // Ctrl/Cmd + Y: Redo
-      if (modKey && e.key === 'y') {
+      if ((isMod && e.key === 'y') || (isMod && e.shiftKey && e.key === 'z')) {
         e.preventDefault();
         handleRedo();
+        return;
       }
 
-      // Ctrl/Cmd + S or F12: Save
-      if ((modKey && e.key === 's') || e.key === 'F12') {
+      if ((isMod && e.key === 's') || e.key === 'F12') {
         e.preventDefault();
         handleSave();
+        return;
       }
 
-      // F3: Add Row
       if (e.key === 'F3') {
         e.preventDefault();
         handleAddRow();
+        return;
       }
 
-      // F6 or Delete: Delete selected rows
-      if (e.key === 'F6' || (e.key === 'Delete' && selection.rows.length > 0)) {
+      if (e.key === 'F6' || (e.key === 'Delete' && !(e.target as HTMLElement)?.tagName?.match(/INPUT|TEXTAREA/i))) {
         e.preventDefault();
         handleDeleteRows();
-      }
-
-      // Ctrl/Cmd + A: Select all
-      if (modKey && e.key === 'a') {
-        e.preventDefault();
-        setSelection({
-          rows: CompactSelection.fromSingleSelection([0, filteredData.length]),
-          columns: CompactSelection.empty(),
-        });
+        return;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [enableKeyboardShortcuts, handleUndo, handleRedo, handleSave, handleAddRow, handleDeleteRows, selection, filteredData]);
+  }, [enableKeyboardShortcuts, handleUndo, handleRedo, handleSave, handleAddRow, handleDeleteRows]);
 
   // ============================================================================
-  // COLUMN HEADER MENU HANDLERS
+  // HEADER MENU CLICK
   // ============================================================================
 
   const onHeaderMenuClick = useCallback((col: number, bounds: Rectangle) => {
@@ -1245,27 +1283,13 @@ export function DataGrid<T extends BaseRowData>({
         <div className="shortcuts-info">
           <h3>⌨️ Keyboard Shortcuts</h3>
           <div className="shortcuts-grid">
-            <div>
-              <kbd>Ctrl/Cmd</kbd> + <kbd>Z</kbd> <span>Undo</span>
-            </div>
-            <div>
-              <kbd>Ctrl/Cmd</kbd> + <kbd>Y</kbd> <span>Redo</span>
-            </div>
-            <div>
-              <kbd>Ctrl/Cmd</kbd> + <kbd>S</kbd> or <kbd>F12</kbd> <span>Save</span>
-            </div>
-            <div>
-              <kbd>F3</kbd> <span>Add Row</span>
-            </div>
-            <div>
-              <kbd>F6</kbd> or <kbd>Delete</kbd> <span>Delete Selected</span>
-            </div>
-            <div>
-              <kbd>Ctrl/Cmd</kbd> + <kbd>A</kbd> <span>Select All</span>
-            </div>
-            <div>
-              <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> <span>Copy/Paste</span>
-            </div>
+            <div><kbd>Ctrl/Cmd</kbd> + <kbd>Z</kbd> <span>Undo</span></div>
+            <div><kbd>Ctrl/Cmd</kbd> + <kbd>Y</kbd> <span>Redo</span></div>
+            <div><kbd>Ctrl/Cmd</kbd> + <kbd>S</kbd> or <kbd>F12</kbd> <span>Save</span></div>
+            <div><kbd>F3</kbd> <span>Add Row</span></div>
+            <div><kbd>F6</kbd> or <kbd>Delete</kbd> <span>Delete Selected</span></div>
+            <div><kbd>Ctrl/Cmd</kbd> + <kbd>A</kbd> <span>Select All</span></div>
+            <div><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd> <span>Copy/Paste</span></div>
           </div>
         </div>
       )}
@@ -1280,7 +1304,7 @@ export function DataGrid<T extends BaseRowData>({
         </div>
       )}
 
-      {/* Data Grid */}
+      {/* Data Grid - FIX: Added onCellsEdited and onFillPattern */}
       <div className="grid-container">
         <DataEditor
           ref={gridRef}
@@ -1288,6 +1312,8 @@ export function DataGrid<T extends BaseRowData>({
           columns={glideColumns}
           rows={filteredData.length}
           onCellEdited={onCellEdited}
+          onCellsEdited={onCellsEdited}
+          onFillPattern={onFillPattern}
           onHeaderMenuClick={onHeaderMenuClick}
           gridSelection={selection}
           onGridSelectionChange={setSelection}
